@@ -1,0 +1,17 @@
+# --- UI + core (required) ---
+streamlit>=1.40
+numpy
+pillow
+
+# --- Agentic layer ---
+langgraph            # multi-agent graph (sequential fallback exists if absent)
+requests             # Ollama HTTP client (mock LLM fallback if Ollama is down)
+
+# --- Medical RAG (optional: snippet-file fallback runs without these) ---
+# faiss-cpu          # vector index
+# sentence-transformers  # local embeddings (all-MiniLM-L6-v2)
+# pypdf              # guidelines PDF text extraction
+#
+# The pipeline runs today without the commented packages (fallback snippets +
+# mock LLM). Uncomment + `pip install` them to enable real FAISS retrieval, and
+# run Ollama (`ollama pull llama3.1:8b`) to enable real LLM reasoning.
