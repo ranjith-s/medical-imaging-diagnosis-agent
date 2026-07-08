@@ -1,0 +1,8 @@
+{
+  "embed_model": "pritamdeka/S-PubMedBert-MS-MARCO",
+  "query_prefix": "",
+  "doc_prefix": "",
+  "num_chunks": 71,
+  "source_pdf": "ajrccm_200_7_e45.pdf",
+  "build_device": "cpu"
+}

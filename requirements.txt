@@ -19,3 +19,4 @@ pypdf>=4.0                     # guidelines PDF text extraction
 # for a tiny/fast build. Until `python -m agents.rag build ajrccm_200_7_e45.pdf` is run,
 # retrieval uses knowledge/fallback_snippets.json. Run Ollama (`ollama pull llama3.1:8b`)
 # to enable real LLM reasoning; without it the deterministic MockLLM is used.
+accelerate
