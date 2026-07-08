@@ -131,11 +131,14 @@ The revision counter is incremented **inside** `diagnosis_agent` (a real node), 
 **File:** `agents/rag.py`. Called only by the Evidence Agent.
 
 **Offline ingestion** (`build_index(pdf)` — run once):
-`ATS/IDSA 2019 CAP guidelines PDF → pypdf text extraction → ~500-token chunks (100 overlap), section-tagged → sentence-transformers all-MiniLM-L6-v2 embeddings (local) → FAISS IndexFlatIP → persist knowledge/index.faiss + chunks.json.`
-Command: `python -m agents.rag knowledge/ats_idsa_cap_2019.pdf`
+`ATS/IDSA 2019 CAP guidelines PDF → pypdf text extraction → sentence-aware ~500-token chunks (sentence-level overlap), tagged with the nearest section heading + page → sentence-transformers embeddings (local, biomedical PubMedBERT by default) → FAISS IndexFlatIP → persist knowledge/index.faiss + chunks.json + meta.json.`
+Command: `python -m agents.rag build ajrccm_200_7_e45.pdf`
+Default encoder = `pritamdeka/S-PubMedBert-MS-MARCO` (biomedical, retrieval-tuned). Indexing is a one-time offline step, so it runs on **GPU when available** for accuracy; runtime query embedding runs on **CPU** (`RAG_QUERY_DEVICE`, default `cpu`) so the encoder never touches the 24 GB budget while the vision model + LLM are loaded. Swap the model via `RAG_EMBED_MODEL` (e.g. `all-MiniLM-L6-v2` for a tiny/fast build, or `BAAI/bge-large-en-v1.5` with `RAG_QUERY_PREFIX`); `meta.json` records which model/prefixes built the index and a load-time warning fires on mismatch.
 
 **Runtime** (`retrieve(query, k=4)`):
-Embed the query → cosine top-k → return `[{source, section, text, score}]`, dropping anything below score 0.35 to avoid junk citations.
+Embed the query → cosine top-k → return `[{source, section, text, score}]`, dropping anything below score 0.35 to avoid junk citations — but the single best passage is always kept, so retrieval never returns empty (an empty result would spuriously trip the Verifier's evidence check).
+
+**Retrieval quality check** (Day-1 milestone): `python -m agents.rag query "lung opacity adult treatment"` or `python -m agents.rag test` (canned clinical queries) prints top passages, scores, and the live backend.
 
 **Graceful degradation:** if FAISS / sentence-transformers / a built index aren't present, retrieval falls back to keyword-overlap scoring over `knowledge/fallback_snippets.json` (six curated ATS/IDSA recommendations, already in the repo). `backend_name()` reports which path is live (`faiss` vs `fallback-snippets`). This is why the pipeline returns real citations today, before anyone has installed FAISS or downloaded the PDF.
 
@@ -198,7 +201,7 @@ Handled by the Streamlit UI (`app.py`), not the graph:
 |---|---|---|
 | CNN (DenseNet/ResNet) inference | ~1–2 GB | ML squad |
 | Ollama LLM (Llama 3.1 8B, 4-bit) | ~5–6 GB | reasoning + report |
-| Embeddings (MiniLM) | ~0.1 GB | CPU is fine |
+| Embeddings (PubMedBERT, query-time) | ~0.4 GB | runs on CPU (`RAG_QUERY_DEVICE=cpu`) — off the GPU budget; indexing uses GPU one-time |
 | FAISS index | tens of MB | CPU |
 | **Total** | **well under 24 GB** | supports the "full local, offline" brownie point |
 
@@ -221,8 +224,9 @@ AGENTS_FORCE_MOCK=1 python -m pipeline --case borderline
 ollama pull llama3.1:8b
 python -m pipeline --case pneumonia
 
-# Build the real FAISS index once the PDF is downloaded:
-python -m agents.rag knowledge/ats_idsa_cap_2019.pdf
+# Build the real FAISS index from the guideline PDF (needs faiss-cpu, sentence-transformers, pypdf):
+python -m agents.rag build ajrccm_200_7_e45.pdf
+python -m agents.rag test          # sanity-check retrieval quality
 
 # Full UI:
 streamlit run app.py

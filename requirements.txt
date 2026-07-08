@@ -7,11 +7,15 @@ pillow
 langgraph            # multi-agent graph (sequential fallback exists if absent)
 requests             # Ollama HTTP client (mock LLM fallback if Ollama is down)
 
-# --- Medical RAG (optional: snippet-file fallback runs without these) ---
-# faiss-cpu          # vector index
-# sentence-transformers  # local embeddings (all-MiniLM-L6-v2)
-# pypdf              # guidelines PDF text extraction
+# --- Medical RAG (needed to BUILD the real FAISS index; snippet-file fallback
+#     runs without them, so the pipeline still works before they are installed) ---
+faiss-cpu>=1.7                 # vector index
+sentence-transformers>=2.2     # local embeddings; pulls in PyTorch (~2 GB)
+pypdf>=4.0                     # guidelines PDF text extraction
 #
-# The pipeline runs today without the commented packages (fallback snippets +
-# mock LLM). Uncomment + `pip install` them to enable real FAISS retrieval, and
-# run Ollama (`ollama pull llama3.1:8b`) to enable real LLM reasoning.
+# Default encoder = pritamdeka/S-PubMedBert-MS-MARCO (biomedical, ~440 MB, downloaded on
+# first build). Indexing runs on GPU when available; runtime query embedding runs on CPU
+# (RAG_QUERY_DEVICE) so it stays off the 24 GB budget. Set RAG_EMBED_MODEL=all-MiniLM-L6-v2
+# for a tiny/fast build. Until `python -m agents.rag build ajrccm_200_7_e45.pdf` is run,
+# retrieval uses knowledge/fallback_snippets.json. Run Ollama (`ollama pull llama3.1:8b`)
+# to enable real LLM reasoning; without it the deterministic MockLLM is used.
