@@ -5,7 +5,8 @@ pillow
 
 # --- Agentic layer ---
 langgraph            # multi-agent graph (sequential fallback exists if absent)
-requests             # Ollama HTTP client (mock LLM fallback if Ollama is down)
+requests             # Groq / Ollama HTTP client (mock LLM fallback if neither is up)
+python-dotenv        # loads GROQ_API_KEY etc. from a local .env file
 
 # --- Medical RAG (needed to BUILD the real FAISS index; snippet-file fallback
 #     runs without them, so the pipeline still works before they are installed) ---

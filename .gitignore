@@ -1,1 +1,4 @@
 __pycache__
+.env
+.venv
+rag_eval_log.jsonl
