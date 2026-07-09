@@ -50,7 +50,7 @@ def to_ui_result(state: CaseState) -> dict:
         "metadata": state.get("metadata", {}),
         "report": state.get("final_report", ""),
         "evidence": [{"source": f"{e['source']} — {e.get('section', '')}".strip(" —"),
-                      "text": e["text"]} for e in state.get("evidence", [])],
+                      "text": e["text"], "url": e.get("url", "")} for e in state.get("evidence", [])],
         "verifier": ver.get("checks", []),
         "verifier_status": ver.get("status", ""),
         "trace": state.get("trace", []),

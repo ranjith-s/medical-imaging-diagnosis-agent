@@ -93,7 +93,8 @@ def build_report_md(res: dict, approved_at: str) -> str:
         res["report"],
         "",
         "## Evidence",
-        *[f"[{i+1}] *{e['source']}* — {e['text']}" for i, e in enumerate(res["evidence"])],
+        *[f"[{i+1}] *{e['source']}* — {e['text']}" + (f" ({e['url']})" if e.get("url") else "")
+          for i, e in enumerate(res["evidence"])],
         "",
         f"## Human Approval",
         f"✅ Approved by clinician at {approved_at}",
@@ -184,7 +185,10 @@ else:
         st.markdown(res["report"])
     with tab_evidence:
         for i, ev in enumerate(res["evidence"], 1):
-            st.markdown(f"**[{i}] {ev['source']}**")
+            header = f"**[{i}] {ev['source']}**"
+            if ev.get("url"):
+                header += f"  \n🔗 [{ev['url']}]({ev['url']})"
+            st.markdown(header)
             st.info(ev["text"])
     with tab_verifier:
         for chk in res["verifier"]:

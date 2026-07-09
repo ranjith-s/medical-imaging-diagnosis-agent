@@ -85,7 +85,16 @@ def evidence_agent(state: CaseState) -> CaseState:
             if key not in seen:
                 seen.add(key)
                 evidence.append(passage)
-    state["evidence"] = evidence[:4]
+
+    # Live literature citations (Semantic Scholar), on top of the guideline
+    # passages. Best-effort — retrieve_papers() returns [] on any network issue.
+    for paper in rag.retrieve_papers(impression or classification, limit=2):
+        key = paper["text"][:60]
+        if key not in seen:
+            seen.add(key)
+            evidence.append(paper)
+
+    state["evidence"] = evidence[:6]
     log(state, f"node5:evidence:{rag.backend_name()}:{len(state['evidence'])}")
     return state
 

@@ -277,6 +277,57 @@ def backend_name() -> str:
 
 
 # ---------------------------------------------------------------------------
+# Literature citations (Semantic Scholar) — supplements the guideline
+# passages above with links to published research on the query topic.
+# ---------------------------------------------------------------------------
+
+PAPERS_SOURCE = "Semantic Scholar"
+PAPERS_API_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
+PAPERS_TIMEOUT = 5  # seconds — a slow/offline API must never stall the pipeline
+
+
+def retrieve_papers(query: str, limit: int = 3) -> list[dict]:
+    """Return up to `limit` published papers relevant to `query`, shaped like
+    retrieve()'s passages [{source, section, text, url}] so callers can treat
+    guideline and literature citations uniformly.
+
+    Best-effort: any network error, timeout, or malformed response returns []
+    rather than raising, since this hits a live third-party API at request
+    time (unlike the offline FAISS/fallback path above)."""
+    import requests
+
+    params = {
+        "query": f"pneumonia diagnosis {query}",
+        "fields": "title,abstract,url,year",
+        "limit": limit,
+    }
+    # Anonymous requests share a very tight global rate limit (frequent 429s).
+    # A free key (https://www.semanticscholar.org/product/api#api-key) raises it a lot.
+    api_key = os.environ.get("SEMANTIC_SCHOLAR_API_KEY")
+    headers = {"x-api-key": api_key} if api_key else None
+    try:
+        resp = requests.get(PAPERS_API_URL, params=params, headers=headers, timeout=PAPERS_TIMEOUT)
+        resp.raise_for_status()
+        results = resp.json().get("data", [])
+    except Exception as exc:
+        print(f"[rag] Semantic Scholar lookup failed: {exc}")
+        return []
+
+    papers = []
+    for p in results:
+        title = (p.get("title") or "").strip()
+        if not title:
+            continue
+        papers.append({
+            "source": PAPERS_SOURCE,
+            "section": f"{title} ({p.get('year', 'n.d.')})",
+            "text": (p.get("abstract") or "No abstract available.").strip(),
+            "url": p.get("url", ""),
+        })
+    return papers
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
