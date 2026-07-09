@@ -1,0 +1,27 @@
+[
+  [
+    "unseen_01.dcm",
+    "013c572e-c377-431e-a4b8-34f22f2f8a30",
+    "pred: Lung Opacity (0.87), 3 detector boxes \u2014 62y F, AP"
+  ],
+  [
+    "unseen_02.dcm",
+    "1ac04f0b-2f0d-4179-bcc9-04bcd6ed8f76",
+    "pred: Lung Opacity (0.81), 2 detector boxes \u2014 58y M, PA"
+  ],
+  [
+    "unseen_03.dcm",
+    "1a960408-21c0-4b5f-a093-2ea4a94a2258",
+    "pred: Normal (0.94) \u2014 27y M, PA"
+  ],
+  [
+    "unseen_04.dcm",
+    "0d000250-5968-40f7-bcab-8b6cffd8ccb3",
+    "pred: Normal (0.60), elderly (age>=65 risk modifier) \u2014 66y M, PA"
+  ],
+  [
+    "unseen_05.dcm",
+    "01960630-c20f-412b-b5c6-9ab2e06d64a3",
+    "pred: Other Abnormality (0.81) \u2014 36y F, PA"
+  ]
+]

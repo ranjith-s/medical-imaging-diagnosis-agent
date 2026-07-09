@@ -6,7 +6,8 @@ MockLLM returns canned, structure-preserving text so the pipeline always runs
 (no network, no GPU, no model download required).
 
 Env:
-  OLLAMA_MODEL       default "llama3.1:8b"
+  OLLAMA_MODEL       preferred model; if unset or not pulled, the first
+                     available model from PREFERRED_MODELS is used
   OLLAMA_HOST        default "http://localhost:11434"
   AGENTS_FORCE_MOCK  "1" to force the mock even if Ollama is up
 """
@@ -17,8 +18,21 @@ import json
 import os
 from functools import lru_cache
 
-DEFAULT_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.1:8b")
+DEFAULT_MODEL = os.environ.get("OLLAMA_MODEL", "")
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+
+# Preference order used to auto-select a pulled chat model when OLLAMA_MODEL is
+# unset or not installed. Strongest-that-fits-first; all sit well within 24 GB
+# alongside the vision model. Embedding-only models (e.g. nomic-embed-text) are
+# never chat models and are excluded by _pick_model.
+PREFERRED_MODELS = (
+    "llama3.1:8b",
+    "qwen2.5:7b-instruct-q8_0",
+    "qwen2.5:7b",
+    "mistral:latest",
+    "llama3.2:3b",
+)
+_EMBED_HINTS = ("embed", "nomic-embed", "bge-", "minilm")
 
 
 class BaseLLM:
@@ -126,20 +140,49 @@ def _find(text: str, key: str) -> str:
     return ""
 
 
-def _ollama_up(host: str) -> bool:
+def _available_models(host: str) -> list[str] | None:
+    """Return the list of model tags Ollama has pulled, or None if unreachable."""
     try:
         import requests
-        requests.get(f"{host}/api/tags", timeout=1.5).raise_for_status()
-        return True
+        r = requests.get(f"{host}/api/tags", timeout=1.5)
+        r.raise_for_status()
+        return [m["name"] for m in r.json().get("models", [])]
     except Exception:
-        return False
+        return None
+
+
+def _pick_model(available: list[str]) -> str | None:
+    """Choose a chat model from what Ollama has pulled.
+
+    Honours OLLAMA_MODEL when it is set and installed; otherwise walks
+    PREFERRED_MODELS; otherwise takes the first non-embedding model available.
+    Returns None if nothing usable is installed (→ caller falls back to mock).
+    """
+    chat = [m for m in available if not any(h in m.lower() for h in _EMBED_HINTS)]
+    if DEFAULT_MODEL and DEFAULT_MODEL in available:
+        return DEFAULT_MODEL
+    for pref in PREFERRED_MODELS:
+        if pref in available:
+            return pref
+    return chat[0] if chat else None
 
 
 @lru_cache(maxsize=1)
 def get_llm() -> BaseLLM:
-    """Return the active LLM, chosen once per process."""
+    """Return the active LLM, chosen once per process.
+
+    Uses a real Ollama model only if the server is up AND a usable chat model is
+    actually pulled — otherwise the deterministic MockLLM, so the pipeline never
+    crashes on a missing model (e.g. the default not being installed)."""
     if os.environ.get("AGENTS_FORCE_MOCK") == "1":
         return MockLLM()
-    if _ollama_up(OLLAMA_HOST):
-        return OllamaLLM()
-    return MockLLM()
+    available = _available_models(OLLAMA_HOST)
+    if available is None:
+        return MockLLM()          # server down
+    model = _pick_model(available)
+    if model is None:
+        return MockLLM()          # server up but no chat model pulled
+    if DEFAULT_MODEL and model != DEFAULT_MODEL:
+        print(f"[llm] OLLAMA_MODEL='{DEFAULT_MODEL}' not installed; "
+              f"using '{model}' instead.")
+    return OllamaLLM(model)

@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PneumoScan Explainer — Interactive Architecture Walkthrough</title>
+<style>
+  /* ============ design system — Transformer Explainer (Polo Club) inspired:
+     white canvas, ink text, soft purple accent, pastel per-layer hues ======= */
+  :root{
+    --bg:#FFFFFF; --soft:#F8FAFC; --line:#E2E8F0; --line2:#EEF2F7;
+    --ink:#0F172A; --muted:#64748B; --muted2:#94A3B8;
+    --accent:#7C3AED; --accent-soft:#F3EFFD;
+    --teal:#0D9488; --rose:#E11D48; --blue:#0284C7; --violet:#9333EA;
+    --amber:#D97706; --green:#059669; --slate:#475569;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    font-size:15px;line-height:1.5}
+  a{color:var(--accent);text-decoration:none}
+  .wrap{max-width:1200px;margin:0 auto;padding:26px 24px 90px}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+
+  /* ---- header ---- */
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;
+    flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:18px}
+  header h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.03em}
+  header h1 .a{color:var(--accent)}
+  header .sub{color:var(--muted);font-size:.88rem;margin-top:4px;max-width:720px}
+  .pills{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{font-size:.7rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;
+    padding:4px 12px;background:#fff}
+  .pill b{color:var(--ink)}
+
+  .archcard{border:1px solid var(--line);border-radius:18px;background:linear-gradient(135deg,#fff 0%,var(--soft) 100%);
+    padding:16px 18px 18px;margin-bottom:16px;box-shadow:0 18px 44px -24px rgba(15,23,42,.28)}
+  .archcard h2{margin:0 0 8px;font-size:1rem;font-weight:800;letter-spacing:-.015em}
+  .archcard .sub{color:var(--muted);font-size:.82rem;margin:0 0 12px;max-width:980px}
+  .archmap{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;align-items:center}
+  .archnode{border:1px solid var(--line);border-radius:14px;padding:8px 8px 9px;background:#fff;
+    text-align:center;box-shadow:0 8px 22px -16px rgba(15,23,42,.24)}
+  .archnode .ic{font-size:1.02rem;margin-bottom:3px}
+  .archnode .n{font-size:.58rem;font-weight:800;color:var(--muted2);text-transform:uppercase;letter-spacing:.08em}
+  .archnode .lb{font-size:.72rem;font-weight:700;line-height:1.15;margin-top:2px}
+  .archnode .sm{font-size:.62rem;color:var(--muted);margin-top:2px}
+  .archarrow{justify-self:center;color:var(--muted2);font-size:1rem}
+  .archlegend{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:.73rem;color:var(--muted)}
+  .archlegend span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;
+    padding:4px 9px;background:#fff}
+  .archlegend b{color:var(--ink)}
+
+  /* ---- control bar (input selector + knobs + run) ---- */
+  .controls{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.94);
+    backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:16px;
+    padding:13px 16px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;
+    box-shadow:0 10px 30px -18px rgba(15,23,42,.25);margin-bottom:14px}
+  .cases{display:flex;gap:8px;flex-wrap:wrap}
+  .case-btn{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:12px;
+    padding:5px 10px 5px 5px;display:flex;gap:9px;align-items:center;transition:.18s;
+    font-size:.78rem;color:var(--muted);font-weight:600}
+  .case-btn img{width:34px;height:34px;object-fit:cover;border-radius:8px}
+  .case-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .case-btn.active{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);
+    box-shadow:0 4px 14px -8px var(--accent)}
+  .case-btn .cdot{width:8px;height:8px;border-radius:50%}
+  .knob{display:flex;flex-direction:column;gap:3px;min-width:150px}
+  .knob label{font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;
+    font-weight:700;display:flex;justify-content:space-between}
+  .knob label output{color:var(--accent);font-weight:800}
+  input[type=range]{accent-color:var(--accent);width:100%;height:20px;cursor:pointer}
+  .runbtn{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .runbtn button{cursor:pointer;border:none;border-radius:12px;padding:10px 20px;font-weight:800;
+    font-size:.86rem;background:var(--accent);color:#fff;transition:.18s;
+    box-shadow:0 6px 18px -8px var(--accent)}
+  .runbtn button:hover{background:#6D28D9;transform:translateY(-1px)}
+  .runbtn button.stop{background:#fff;color:var(--rose);border:1px solid var(--rose);box-shadow:none}
+  .runbtn select{border:1px solid var(--line);border-radius:10px;padding:8px;color:var(--ink);
+    background:#fff;font-weight:600}
+
+  /* ---- sticky flow rail (mini-map of the whole architecture) ---- */
+  .railwrap{position:sticky;top:86px;z-index:30;padding:8px 0 6px;margin-bottom:16px;
+    background:linear-gradient(180deg,var(--bg) 75%,transparent)}
+  .rail{display:flex;align-items:stretch;overflow-x:auto;padding:4px 2px;scrollbar-width:thin}
+  .rnode{flex:0 0 auto;min-width:86px;cursor:pointer;border:1px solid var(--line);border-radius:12px;
+    background:#fff;padding:7px 9px;text-align:center;transition:.18s;position:relative}
+  .rnode:hover{border-color:var(--nc,var(--accent));transform:translateY(-2px)}
+  .rnode.seen{background:var(--soft)}
+  .rnode.on{border-color:var(--nc,var(--accent));background:#fff;
+    box-shadow:0 0 0 2px var(--nc,var(--accent)),0 8px 22px -10px var(--nc,var(--accent));
+    animation:railpulse 1s ease-in-out infinite}
+  @keyframes railpulse{0%,100%{transform:translateY(-2px)}50%{transform:translateY(0)}}
+  .rnode .ic{font-size:1rem}
+  .rnode .nn{font-size:.56rem;color:var(--muted2);letter-spacing:.08em;text-transform:uppercase;margin-top:1px}
+  .rnode .lb{font-size:.66rem;color:var(--ink);font-weight:700;line-height:1.15}
+  .rnode .tick{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;
+    background:var(--green);color:#fff;font-size:.6rem;display:none;align-items:center;
+    justify-content:center;box-shadow:0 0 0 2px #fff}
+  .rnode.seen .tick{display:flex}
+  .conn{flex:0 0 26px;align-self:center;height:2px;background:var(--line);position:relative;overflow:hidden}
+  .conn::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    background-size:60% 100%;background-repeat:no-repeat;animation:flow 1.4s linear infinite;opacity:.9}
+  @keyframes flow{from{background-position:-70% 0}to{background-position:170% 0}}
+
+  /* ---- stage sections ---- */
+  .stage{border:1px solid var(--line);border-radius:18px;background:#fff;margin-bottom:26px;
+    scroll-margin-top:170px;overflow:hidden;transition:box-shadow .25s,border-color .25s,opacity .3s}
+  .stage.pending{opacity:.38;filter:saturate(.4)}
+  .stage.on{border-color:var(--lc,var(--accent));
+    box-shadow:0 0 0 2px var(--lc,var(--accent)),0 24px 60px -30px var(--lc,var(--accent))}
+  .shead{display:flex;align-items:center;gap:15px;padding:16px 22px;border-bottom:1px solid var(--line2)}
+  .shead .sic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;
+    justify-content:center;font-size:1.25rem;background:color-mix(in srgb,var(--lc) 12%,#fff);
+    border:1px solid color-mix(in srgb,var(--lc) 35%,#fff)}
+  .shead .n{font-size:.62rem;color:var(--muted2);letter-spacing:.12em;text-transform:uppercase;font-weight:800}
+  .shead .h{font-size:1.08rem;font-weight:800;letter-spacing:-.01em}
+  .shead .sum{margin-left:auto;color:var(--muted);font-size:.8rem;text-align:right;max-width:40%}
+  .shead .tchip{font-size:.66rem;color:var(--lc);border:1px solid color-mix(in srgb,var(--lc) 40%,#fff);
+    background:color-mix(in srgb,var(--lc) 8%,#fff);border-radius:999px;padding:2px 10px;font-weight:800;white-space:nowrap}
+  .sbody{padding:20px 22px}
+  .between{display:flex;justify-content:center;margin:-16px 0 -10px;position:relative;z-index:5}
+  .between svg{display:block}
+  .between .pipe{stroke:var(--line);stroke-width:2}
+  .between .pflow{stroke:var(--accent);stroke-width:2;stroke-dasharray:5 9;opacity:.75;
+    animation:pdash 1.2s linear infinite}
+  @keyframes pdash{to{stroke-dashoffset:-28}}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  @media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+  .cap{color:var(--muted);font-size:.73rem;text-align:center;margin-top:6px}
+  .imgbox{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#0b0f19}
+  .imgbox img{width:100%;display:block}
+  .bbox{position:absolute;border:2px solid var(--rose);border-radius:3px;
+    box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(225,29,72,.45);
+    animation:boxin .5s ease both}
+  .bbox .bl{position:absolute;top:-19px;left:-2px;background:var(--rose);color:#fff;font-size:.6rem;
+    font-weight:800;border-radius:5px 5px 5px 0;padding:1px 7px;white-space:nowrap}
+  .bbox.ghost{border-style:dashed;border-color:#fda4af;box-shadow:none;opacity:.55}
+  .bbox.cam{border-color:var(--blue);box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(2,132,199,.4)}
+  .bbox.cam .bl{background:var(--blue);border-radius:0 0 5px 5px;top:auto;bottom:-19px}
+  @keyframes boxin{from{transform:scale(1.15);opacity:0}to{transform:none;opacity:1}}
+  .camgrid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);
+    grid-template-rows:repeat(7,1fr);pointer-events:none}
+  .camgrid div{transition:background .25s}
+
+  .iobox{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .box{background:var(--soft);border:1px solid var(--line2);border-radius:10px;padding:10px 13px;font-size:.78rem}
+  .box .t{color:var(--muted2);text-transform:uppercase;letter-spacing:.08em;font-size:.6rem;
+    font-weight:800;margin-bottom:3px}
+  .box .v{color:var(--ink);font-weight:600}
+
+  /* tensor / network strip */
+  .netstrip{display:flex;gap:0;align-items:center;overflow-x:auto;padding:12px 4px}
+  .nblk{flex:0 0 auto;border:1px solid var(--line);border-radius:11px;background:#fff;
+    padding:9px 12px;text-align:center;min-width:92px;transition:.2s;cursor:default;position:relative}
+  .nblk:hover{border-color:var(--lc,var(--accent));transform:translateY(-2px);
+    box-shadow:0 8px 20px -12px var(--lc,var(--accent))}
+  .nblk .bn{font-size:.7rem;font-weight:800;color:var(--ink)}
+  .nblk .bd{font-size:.62rem;color:var(--muted)}
+  .nblk .bs{font-size:.62rem;color:var(--lc,var(--accent));font-weight:700;margin-top:2px}
+  .nblk.hot{border-color:var(--lc,var(--accent));background:color-mix(in srgb,var(--lc,var(--accent)) 8%,#fff)}
+  .nblk.tap::after{content:"Grad-CAM tap";position:absolute;bottom:-19px;left:50%;transform:translateX(-50%);
+    font-size:.56rem;color:var(--blue);font-weight:800;white-space:nowrap}
+  .narrow{flex:0 0 22px;height:2px;background:var(--line);position:relative}
+  .narrow::after{content:"▸";position:absolute;right:-3px;top:-9px;color:var(--muted2);font-size:.7rem}
+  .nblk.lit{animation:blkon .45s ease both}
+  @keyframes blkon{0%{background:#fff}50%{background:color-mix(in srgb,var(--lc,var(--accent)) 22%,#fff)}
+    100%{background:color-mix(in srgb,var(--lc,var(--accent)) 8%,#fff)}}
+
+  /* logits + softmax (TE output-probabilities style) */
+  .probrow{display:grid;grid-template-columns:1fr 46px 1fr;gap:14px;align-items:center}
+  .probcol h5{margin:0 0 8px;font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .pb{margin:8px 0}
+  .pb .lab{display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:3px}
+  .pb .lab b{font-weight:700}
+  .pb .lab .pv{color:var(--muted);font-variant-numeric:tabular-nums}
+  .pb .track{height:14px;background:var(--soft);border:1px solid var(--line2);border-radius:8px;overflow:hidden;position:relative}
+  .pb .fill{height:100%;border-radius:8px;width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+  .pb.win .lab b{color:var(--win)}
+  .sfx{display:flex;flex-direction:column;align-items:center;color:var(--muted2)}
+  .sfx .f{font-size:.9rem;font-weight:800;color:var(--accent)}
+  .sfx .a{font-size:1.1rem}
+
+  /* candidates list */
+  .cand{display:flex;align-items:center;gap:10px;border:1px solid var(--line2);border-radius:10px;
+    padding:7px 11px;margin-bottom:6px;font-size:.76rem;background:#fff;transition:.2s}
+  .cand.kept{border-color:var(--rose);background:#FFF1F3}
+  .cand.rescued{border-color:var(--amber);background:#FFFBEB}
+  .cand.cut{opacity:.42}
+  .cand .sc{font-variant-numeric:tabular-nums;font-weight:800;min-width:52px}
+  .cand .geo{color:var(--muted);flex:1}
+  .cand .tag{font-size:.6rem;font-weight:800;border-radius:999px;padding:2px 8px}
+  .cand.kept .tag{background:var(--rose);color:#fff}
+  .cand.rescued .tag{background:var(--amber);color:#fff}
+  .cand.cut .tag{background:var(--line);color:var(--muted)}
+
+  /* chips, kv, evidence, checks */
+  .chip{display:inline-flex;gap:6px;align-items:center;font-size:.72rem;font-weight:800;
+    padding:4px 12px;border-radius:999px}
+  .risk{display:inline-block;font-size:.72rem;background:#FFFBEB;color:#B45309;
+    border:1px solid #FDE68A;border-radius:999px;padding:3px 11px;margin:3px 5px 3px 0;font-weight:600}
+  .kv{display:flex;gap:12px;font-size:.85rem;margin:8px 0}
+  .kv .k{color:var(--muted);min-width:96px;font-size:.78rem;padding-top:1px}
+  .qchip{display:inline-block;font-size:.72rem;background:var(--accent-soft);color:var(--accent);
+    border:1px solid #DDD1FA;border-radius:999px;padding:3px 11px;margin:3px 5px 3px 0;font-weight:600}
+  .ev{border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:11px;
+    padding:11px 14px;margin-bottom:9px;background:#fff;animation:cardin .5s ease both}
+  .ev .src{color:var(--blue);font-weight:800;font-size:.78rem}
+  .ev .sec{color:var(--muted);font-size:.7rem}
+  .ev .tx{color:#334155;font-size:.8rem;margin-top:6px}
+  .ev .sctrack{height:6px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:8px}
+  .ev .scfill{height:100%;background:linear-gradient(90deg,#7DD3FC,var(--blue));width:0;transition:width .9s}
+  @keyframes cardin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:9px 13px;border-radius:11px;
+    margin-bottom:7px;background:#fff;border:1px solid var(--line);opacity:0;transform:translateX(-8px)}
+  .chk.show{opacity:1;transform:none;transition:all .4s ease}
+  .chk.p{border-left:3px solid var(--green)} .chk.f{border-left:3px solid var(--rose)}
+  .chk.i{border-left:3px solid var(--blue)}
+  .chk .nm{font-weight:700;font-size:.82rem} .chk .nt{color:var(--muted);font-size:.74rem}
+
+  /* LangGraph loop diagram */
+  .lgraph{background:var(--soft);border:1px solid var(--line2);border-radius:14px;padding:10px}
+  .lgraph svg{width:100%;display:block}
+  .lgraph text{font-family:inherit}
+  .gnode rect{fill:#fff;stroke:var(--line);stroke-width:1.4;transition:.25s}
+  .gnode.on rect{stroke:var(--accent);stroke-width:2.4;
+    filter:drop-shadow(0 6px 12px rgba(124,58,237,.35))}
+  .gedge{stroke:#CBD5E1;stroke-width:2;fill:none;marker-end:url(#garrow)}
+  .gedge.on{stroke:var(--accent);stroke-dasharray:6 8;animation:pdash 1s linear infinite}
+  .gedge.loop{stroke:#FBBF24}
+  .gedge.loop.on{stroke:var(--amber)}
+
+  /* verdict + meters */
+  .meter{height:13px;background:var(--soft);border:1px solid var(--line2);border-radius:8px;
+    overflow:hidden;position:relative}
+  .meter .fill{height:100%;width:0;border-radius:8px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  .meter .gate{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.6}
+  .statuschip{font-size:.8rem;font-weight:800;border-radius:999px;padding:6px 16px;display:inline-flex;gap:7px;align-items:center}
+
+  .loopbanner{display:none;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;border-radius:12px;
+    padding:10px 15px;font-size:.8rem;font-weight:600;margin:10px 0;animation:cardin .4s ease}
+  .loopbanner.show{display:block}
+
+  /* report */
+  .report{background:var(--soft);border:1px solid var(--line2);border-radius:13px;
+    padding:18px 20px;font-size:.87rem;line-height:1.65;min-height:120px}
+  .report h4{margin:.5em 0 .25em;color:var(--accent);font-size:.92rem}
+  .report .warn{color:#92400E;border-left:3px solid var(--amber);padding-left:11px;margin-top:10px;
+    background:#FFFBEB;border-radius:0 8px 8px 0;padding:8px 11px}
+  .report .caret{display:inline-block;width:8px;height:1em;background:var(--accent);
+    vertical-align:text-bottom;animation:blink .8s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .gate9{display:flex;align-items:center;gap:16px;background:var(--soft);
+    border:1px dashed #CBD5E1;border-radius:13px;padding:16px 18px}
+  .gate9 .big{font-size:1.8rem}
+
+  .foot{color:var(--muted2);font-size:.74rem;text-align:center;border-top:1px solid var(--line);
+    padding-top:18px;margin-top:34px}
+  .hl{background:var(--accent-soft);border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>PneumoScan <span class="a">Explainer</span></h1>
+      <div class="sub">An interactive walkthrough of the autonomous chest X-ray diagnosis agent —
+        every layer below shows <b>real output</b> of the deployed models on RSNA cases.
+        Pick a case, drag the knobs, then <b>▶ run the simulation</b> to watch data flow
+        through the full architecture, node by node.</div>
+    </div>
+    <div class="pills" id="syspills"></div>
+  </header>
+
+  <div class="archcard">
+    <h2>Whole-system architecture</h2>
+    <div class="sub">This portal mirrors the PneumoScan end-to-end pipeline: input image and metadata flow through preprocessing, perception, explainability, patient context, reasoning, evidence retrieval, verification, and clinician sign-off.</div>
+    <div class="archmap">
+      <div class="archnode"><div class="ic">🩻</div><div class="n">Input</div><div class="lb">Chest X-ray</div><div class="sm">DICOM + header</div></div>
+      <div class="archarrow">→</div>
+      <div class="archnode"><div class="ic">⚙️</div><div class="n">Node 1</div><div class="lb">Preprocess</div><div class="sm">windowing + resize</div></div>
+      <div class="archarrow">→</div>
+      <div class="archnode"><div class="ic">🧠</div><div class="n">Node 2a</div><div class="lb">DenseNet</div><div class="sm">classification</div></div>
+      <div class="archarrow">→</div>
+      <div class="archnode"><div class="ic">🎯</div><div class="n">Node 2b</div><div class="lb">YOLO</div><div class="sm">lesion boxes</div></div>
+      <div class="archarrow">→</div>
+      <div class="archnode"><div class="ic">🔍</div><div class="n">Node 3</div><div class="lb">Grad-CAM</div><div class="sm">attention map</div></div>
+      <div class="archarrow">→</div>
+      <div class="archnode"><div class="ic">👤</div><div class="n">Node 4</div><div class="lb">Metadata</div><div class="sm">risk rules</div></div>
+      <div class="archarrow">→</div>
+      <div class="archnode"><div class="ic">🕸️</div><div class="n">Nodes 5–7</div><div class="lb">Reasoning</div><div class="sm">Diagnosis + RAG + Verify</div></div>
+      <div class="archarrow">→</div>
+      <div class="archnode"><div class="ic">🧑‍⚕️</div><div class="n">Nodes 9–10</div><div class="lb">Report</div><div class="sm">approve / revise</div></div>
+    </div>
+    <div class="archlegend">
+      <span><b>Perception</b> DenseNet + YOLO</span>
+      <span><b>Reasoning</b> LangGraph + RAG</span>
+      <span><b>Verification</b> Confidence + evidence gate</span>
+      <span><b>Human loop</b> Clinician approval</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="cases" id="cases"></div>
+    <div class="knob">
+      <label>Detector threshold <output id="detv"></output></label>
+      <input type="range" id="detconf" min="0.02" max="0.50" step="0.01">
+    </div>
+    <div class="knob">
+      <label>Grad-CAM cutoff <output id="camv"></output></label>
+      <input type="range" id="camth" min="0.20" max="0.90" step="0.05" value="0.5">
+    </div>
+    <div class="runbtn">
+      <select id="speed"><option value="1.6">0.6×</option><option value="1" selected>1×</option>
+        <option value="0.55">2×</option></select>
+      <button id="runbtn">▶ Run simulation</button>
+    </div>
+  </div>
+
+  <div class="railwrap"><div class="rail" id="rail"></div></div>
+  <div id="stages"></div>
+
+  <div class="foot">Research demo — not for clinical use · UI/UX modeled on
+    <a href="https://poloclub.github.io/transformer-explainer/" target="_blank">Transformer Explainer</a>
+    (Polo Club of Data Science, Georgia Tech) · every number on this page is live output of the real
+    PneumoScan pipeline (DenseNet121 + YOLO11s + LangGraph agents + FAISS RAG on ATS/IDSA 2019).</div>
+</div>
+
+<script>
+const PAYLOAD = /*__PIPELINE_DATA__*/;
+const CASES = PAYLOAD.cases, SYSTEM = PAYLOAD.system || {};
+const CLS_COLOR = {"Normal":"var(--teal)","Lung Opacity":"var(--rose)","Other Abnormality":"var(--violet)"};
+const CLS_HEX = {"Normal":"#0D9488","Lung Opacity":"#E11D48","Other Abnormality":"#9333EA"};
+const STAT_HEX = {"PASSED":"#059669","FLAGGED":"#D97706"};
+const esc = s => (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const pct = x => (x==null?"—":(x*100).toFixed(0)+"%");
+let active = 0, detTh = (SYSTEM.conf_threshold ?? 0.10), camTh = 0.5;
+let simTimer = [], simming = false, suppressAuto = false;
+
+function md(t){
+  if(!t) return "<i style='color:var(--muted2)'>No report.</i>";
+  return esc(t).replace(/^&gt;\s?(.*)$/gm,'<div class="warn">$1</div>')
+    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s?(.*)$/gm,'<h4>$1</h4>')
+    .replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>');
+}
+
+/* ================= rail (mini-map) ================= */
+const RAIL = [
+  {id:"input", ic:"🩻", n:"Input", lb:"Chest X-ray"},
+  {id:"preprocess", ic:"⚙️", n:"Node 1", lb:"Preprocess"},
+  {id:"classify", ic:"🧠", n:"Node 2a", lb:"DenseNet-121"},
+  {id:"detect", ic:"🎯", n:"Node 2b", lb:"YOLO11s"},
+  {id:"gradcam", ic:"🔍", n:"Node 3", lb:"Grad-CAM"},
+  {id:"context", ic:"👤", n:"Node 4", lb:"Metadata"},
+  {id:"diagnosis", ic:"🩺", n:"Node 5", lb:"Diagnosis"},
+  {id:"rag", ic:"📚", n:"Node 6", lb:"RAG"},
+  {id:"verify", ic:"🛡️", n:"Node 7", lb:"Verifier"},
+  {id:"report", ic:"📝", n:"Node 10", lb:"Report"},
+  {id:"hitl", ic:"🧑‍⚕️", n:"Node 9", lb:"Clinician"},
+];
+const RAIL_TARGET = {diagnosis:"reasoning", rag:"reasoning", verify:"reasoning", hitl:"report"};
+const RAIL_HUE = {input:"#475569",preprocess:"#64748B",classify:"#0D9488",detect:"#E11D48",
+  gradcam:"#0284C7",context:"#9333EA",diagnosis:"#7C3AED",rag:"#0EA5E9",verify:"#D97706",
+  report:"#059669",hitl:"#334155"};
+
+function renderRail(){
+  document.getElementById("rail").innerHTML = RAIL.map((r,i)=>
+    `<div class="rnode" id="rn-${r.id}" data-t="${RAIL_TARGET[r.id]||r.id}" style="--nc:${RAIL_HUE[r.id]}">
+      <div class="tick">✓</div><div class="ic">${r.ic}</div>
+      <div class="nn">${r.n}</div><div class="lb">${r.lb}</div></div>`
+    + (i<RAIL.length-1?`<div class="conn"></div>`:"")).join("");
+  document.querySelectorAll(".rnode").forEach(n=>n.onclick=()=>{
+    const el=document.getElementById("st-"+n.dataset.t);
+    if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+}
+
+/* ================= stage skeletons ================= */
+const STAGES = [
+  {id:"input", hue:"#475569", ic:"🩻", n:"Input", h:"Chest X-ray + DICOM header"},
+  {id:"preprocess", hue:"#64748B", ic:"⚙️", n:"Node 1 · Preprocessing", h:"DICOM → two model-ready tensors"},
+  {id:"classify", hue:"#0D9488", ic:"🧠", n:"Node 2a · Classification", h:"DenseNet-121 → logits → softmax"},
+  {id:"detect", hue:"#E11D48", ic:"🎯", n:"Node 2b · Lesion Detection", h:"YOLO11s → candidates → operating point"},
+  {id:"gradcam", hue:"#0284C7", ic:"🔍", n:"Node 3 · Explainability", h:"Grad-CAM over the last conv block (7×7)"},
+  {id:"context", hue:"#9333EA", ic:"👤", n:"Node 4 · Patient Metadata Agent", h:"Deterministic risk rules"},
+  {id:"reasoning", hue:"#7C3AED", ic:"🕸️", n:"Nodes 5–7 · Multi-Agent Reasoning", h:"LangGraph: Diagnosis → Evidence (RAG) → Verifier"},
+  {id:"report", hue:"#059669", ic:"📝", n:"Nodes 9–10 · Report & Human-in-the-Loop", h:"Final clinical report + clinician sign-off"},
+];
+
+function stageShell(s, sumId){
+  return `<section class="stage" id="st-${s.id}" style="--lc:${s.hue}">
+    <div class="shead"><div class="sic">${s.ic}</div>
+      <div><div class="n">${s.n}</div><div class="h">${s.h}</div></div>
+      <div class="sum" id="sum-${s.id}"></div>
+      <div class="tchip" id="t-${s.id}" style="display:none"></div></div>
+    <div class="sbody" id="body-${s.id}"></div></section>
+    ${s.id!=="report"?`<div class="between"><svg width="60" height="30">
+      <path class="pipe" d="M30 0 V30"/><path class="pflow" d="M30 0 V30"/></svg></div>`:""}`;
+}
+
+/* ================= per-stage renderers (real data) ================= */
+function imgWithOverlays(c, opts={}){
+  const boxes = (opts.candidates ? c.perception.candidates.filter(b=>b.score>=detTh)
+                                 : (opts.boxes||[]));
+  const W=c.input.width, H=c.input.height;
+  let ov = "";
+  if(opts.cam){
+    ov += `<div class="camgrid">` + c.cam7.map(row=>row.map(v=>{
+      const on = v >= camTh * Math.max(...c.cam7.flat());
+      return `<div style="background:rgba(2,132,199,${on?(0.12+v*0.45):0})"></div>`;
+    }).join("")).join("") + `</div>`;
+    if(c.explain.box){
+      const b=c.explain.box;
+      ov += `<div class="bbox cam" style="left:${b.x/W*100}%;top:${b.y/H*100}%;width:${b.width/W*100}%;height:${b.height/H*100}%">
+        <div class="bl">CAM box</div></div>`;
+    }
+  }
+  boxes.forEach((b,i)=>{
+    ov += `<div class="bbox" style="left:${b.x/W*100}%;top:${b.y/H*100}%;width:${b.width/W*100}%;height:${b.height/H*100}%;animation-delay:${i*120}ms">
+      <div class="bl">${opts.label||("box "+(i+1))} · ${(b.score*100).toFixed(1)}%</div></div>`;
+  });
+  if(opts.candidates && boxes.length===0 && c.perception.boxes.length){
+    c.perception.boxes.forEach(b=>{
+      ov += `<div class="bbox ghost" style="left:${b.x/W*100}%;top:${b.y/H*100}%;width:${b.width/W*100}%;height:${b.height/H*100}%">
+        <div class="bl" style="background:#F59E0B">rescued · ${(b.score*100).toFixed(1)}%</div></div>`;
+    });
+  }
+  return `<div class="imgbox"><img src="${opts.src||c.images.original}">${ov}</div>`;
+}
+
+function rInput(c){
+  return `<div class="grid2">
+    <div>${imgWithOverlays(c)}<div class="cap">Input radiograph · ${c.input.width}×${c.input.height} px</div></div>
+    <div><div class="iobox">
+      <div class="box"><div class="t">Modality</div><div class="v">${esc(c.input.modality)}</div></div>
+      <div class="box"><div class="t">Patient ID</div><div class="v mono">${esc(c.id)}</div></div>
+      <div class="box"><div class="t">Age / Sex</div><div class="v">${c.metadata.age} y · ${esc(c.metadata.sex)}</div></div>
+      <div class="box"><div class="t">View position</div><div class="v">${esc(c.metadata.view_position)}</div></div>
+      <div class="box"><div class="t">Ground truth (RSNA)</div><div class="v" style="color:${CLS_HEX[({"No Lung Opacity / Not Normal":"Other Abnormality"})[c.truth]||c.truth]||"var(--ink)"}">${esc(c.truth)}</div></div>
+      <div class="box"><div class="t">Pipeline wall-time</div><div class="v">${c.timing.vision_s}s vision + ${c.timing.agents_s}s agents</div></div>
+    </div>
+    <p style="color:var(--muted);font-size:.82rem;margin-top:14px">The DICOM file carries both the
+      image and the patient header. The image feeds <b>Node 2</b> (two neural networks in parallel);
+      the header feeds <b>Node 4</b> (deterministic risk rules). Everything downstream reads and
+      writes one shared <span class="mono hl">CaseState</span> object.</p></div></div>`;
+}
+
+function rPre(c){
+  return `<div class="netstrip">
+    <div class="nblk"><div class="bn">DICOM read</div><div class="bd">pydicom</div><div class="bs">pixel_array</div></div>
+    <div class="narrow"></div>
+    <div class="nblk"><div class="bn">VOI-LUT window</div><div class="bd">→ 8-bit gray</div><div class="bs">uint8</div></div>
+    <div class="narrow"></div>
+    <div class="nblk"><div class="bn">Gray → RGB</div><div class="bd">3-channel copy</div><div class="bs">${c.input.width}×${c.input.height}×3</div></div>
+    <div class="narrow"></div>
+    <div class="nblk"><div class="bn">Resize 224²</div><div class="bd">bilinear · classifier</div><div class="bs">3×224×224</div></div>
+    <div class="narrow"></div>
+    <div class="nblk"><div class="bn">ImageNet norm</div><div class="bd">μ .485/.456/.406<br>σ .229/.224/.225</div><div class="bs">float32</div></div>
+  </div>
+  <div class="netstrip" style="padding-top:0">
+    <div style="flex:0 0 260px"></div>
+    <div class="nblk" style="--lc:var(--rose)"><div class="bn">Letterbox ${SYSTEM.det_imgsz||640}²</div><div class="bd">detector branch</div><div class="bs">3×${SYSTEM.det_imgsz||640}×${SYSTEM.det_imgsz||640}</div></div>
+  </div>
+  <p style="color:var(--muted);font-size:.82rem">Two resolutions on purpose: the classifier sees a
+  <b>224² global view</b> for the whole-lung decision; the detector a <b>${SYSTEM.det_imgsz||640}² grid</b> fine
+  enough to localize a lesion. Box coordinates are mapped back to the source resolution.</p>`;
+}
+
+const DN_BLOCKS = [
+  ["conv0","7×7 conv · s2","64×112×112"],["pool0","3×3 maxpool · s2","64×56×56"],
+  ["denseblock1","6 dense layers","256×56×56"],["transition1","1×1 conv + avgpool","128×28×28"],
+  ["denseblock2","12 dense layers","512×28×28"],["transition2","1×1 conv + avgpool","256×14×14"],
+  ["denseblock3","24 dense layers","1024×14×14"],["transition3","1×1 conv + avgpool","512×7×7"],
+  ["denseblock4","16 dense layers","1024×7×7"],["norm5","BN + ReLU","1024×7×7"],
+];
+function rClassify(c){
+  const p = c.perception;
+  const strip = DN_BLOCKS.map(([n,d,s],i)=>
+    `<div class="nblk dnb ${n==="norm5"?"tap":""}"><div class="bn">${n}</div><div class="bd">${d}</div><div class="bs">${s}</div></div>`
+    + (i<DN_BLOCKS.length-1?'<div class="narrow"></div>':"")).join("");
+  const head = `<div class="netstrip" style="padding-top:22px">
+    <div class="nblk dnh"><div class="bn">GlobalAvgPool</div><div class="bd">1024×7×7 → 1024</div><div class="bs">1024</div></div><div class="narrow"></div>
+    <div class="nblk dnh"><div class="bn">Dropout .2 + FC</div><div class="bd">1024 → 128 · ReLU</div><div class="bs">128</div></div><div class="narrow"></div>
+    <div class="nblk dnh"><div class="bn">FC</div><div class="bd">128 → 128 · ReLU</div><div class="bs">128</div></div><div class="narrow"></div>
+    <div class="nblk dnh"><div class="bn">FC out</div><div class="bd">128 → 3</div><div class="bs">3 logits</div></div></div>`;
+  const lmax = Math.max(...p.logits.map(Math.abs)) || 1;
+  const logits = p.classes.map((cl,i)=>{
+    const v=p.logits[i], hex=CLS_HEX[cl];
+    return `<div class="pb"><div class="lab"><b>${esc(cl)}</b><span class="pv mono">${v.toFixed(2)}</span></div>
+      <div class="track"><div class="fill lgf" data-w="${(Math.abs(v)/lmax*100).toFixed(1)}"
+      style="background:${v>=0?hex:'#CBD5E1'}"></div></div></div>`;}).join("");
+  const probs = p.classes.map((cl,i)=>{
+    const v=p.probs[i], hex=CLS_HEX[cl], win=cl===p.classification;
+    return `<div class="pb ${win?'win':''}" style="--win:${hex}">
+      <div class="lab"><b>${esc(cl)}${win?' ✓':''}</b><span class="pv mono">${(v*100).toFixed(1)}%</span></div>
+      <div class="track"><div class="fill smf" data-w="${(v*100).toFixed(1)}"
+      style="background:linear-gradient(90deg,${hex}88,${hex})"></div></div></div>`;}).join("");
+  return `<div class="netstrip">${strip}</div>${head}
+    <div class="probrow" style="margin-top:16px">
+      <div class="probcol"><h5>Raw logits (3)</h5>${logits}</div>
+      <div class="sfx"><div class="a">→</div><div class="f">softmax</div><div class="a">→</div></div>
+      <div class="probcol"><h5>Output probabilities</h5>${probs}</div></div>
+    <p style="color:var(--muted);font-size:.82rem;margin-top:10px">Predicted:
+      <b style="color:${CLS_HEX[p.classification]}">${esc(p.classification)}</b> at
+      <b>${pct(p.confidence)}</b> — this softmax probability is the <i>only</i> confidence signal the
+      pipeline uses. The <span class="mono hl">norm5</span> feature map (1024 maps of 7×7) is where
+      Node 3 taps its Grad-CAM.</p>`;
+}
+
+function rDetect(c){
+  const cands = c.perception.candidates;
+  const list = cands.length ? cands.map((b,i)=>{
+    const kept = b.score>=detTh;
+    const rescued = !kept && c.perception.boxes.some(k=>k.x===b.x&&k.y===b.y&&Math.abs(k.score-b.score)<1e-6);
+    const cls = kept?"kept":(rescued?"rescued":"cut");
+    const tag = kept?"kept":(rescued?"rescued (opacity policy)":"below threshold");
+    return `<div class="cand ${cls}"><span class="sc mono">${(b.score*100).toFixed(1)}%</span>
+      <span class="geo mono">(${b.x}, ${b.y}) · ${b.width}×${b.height}</span><span class="tag">${tag}</span></div>`;
+  }).join("") : `<div style="color:var(--muted2);font-size:.82rem">The detector produced no candidates on this case.</div>`;
+  const kept = cands.filter(b=>b.score>=detTh).length;
+  return `<div class="netstrip">
+    <div class="nblk"><div class="bn">CSP backbone</div><div class="bd">C3k2 blocks</div><div class="bs">P3/P4/P5</div></div><div class="narrow"></div>
+    <div class="nblk"><div class="bn">SPPF</div><div class="bd">spatial pyramid pool</div><div class="bs">context</div></div><div class="narrow"></div>
+    <div class="nblk"><div class="bn">PAN-FPN neck</div><div class="bd">multi-scale fusion</div><div class="bs">3 scales</div></div><div class="narrow"></div>
+    <div class="nblk"><div class="bn">Detect head</div><div class="bd">DFL box + cls score</div><div class="bs">nc=1 (opacity)</div></div><div class="narrow"></div>
+    <div class="nblk"><div class="bn">NMS</div><div class="bd">IoU suppress</div><div class="bs">${cands.length} candidates</div></div></div>
+  <div class="grid2" style="margin-top:8px">
+    <div>${imgWithOverlays(c,{candidates:true,label:"opacity"})}
+      <div class="cap">Live re-thresholding at conf ≥ <b id="detcap">${detTh.toFixed(2)}</b> — drag the
+      “Detector threshold” knob above · ${kept} kept</div></div>
+    <div><h5 style="margin:2px 0 8px;font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">
+      All candidates (down to conf 0.02)</h5>${list}
+      <p style="color:var(--muted);font-size:.78rem;margin-top:10px">This detector <b>localizes well
+      (mean IoU ≈ 0.72) but scores low</b> — the classic miscalibration failure. The shipped operating
+      point is <b>conf ≥ ${(SYSTEM.conf_threshold??0.10).toFixed(2)}</b>, and for a predicted “Lung Opacity”
+      the single best-localized box is <b>rescued</b> even below it (localization-only policy — boxes
+      never gate confidence).</p></div></div>`;
+}
+
+function rGradcam(c){
+  const iou = c.explain.iou, ic = (iou||0)>=0.5?"var(--green)":"var(--amber)";
+  return `<div class="grid2">
+    <div>${imgWithOverlays(c,{cam:true})}
+      <div class="cap">7×7 CAM grid from <span class="mono">norm5</span>, cells ≥ <b id="camcap">${camTh.toFixed(2)}</b>·max —
+      drag the “Grad-CAM cutoff” knob · blue box = CAM-derived box</div></div>
+    <div>
+      <div class="netstrip" style="padding-top:2px">
+        <div class="nblk"><div class="bn">∂logit/∂A</div><div class="bd">backprop predicted class</div><div class="bs">grads 1024×7×7</div></div><div class="narrow"></div>
+        <div class="nblk"><div class="bn">GAP weights</div><div class="bd">α = mean(grad)</div><div class="bs">1024</div></div><div class="narrow"></div>
+        <div class="nblk"><div class="bn">Σ αA, ReLU</div><div class="bd">weighted sum</div><div class="bs">7×7 CAM</div></div><div class="narrow"></div>
+        <div class="nblk"><div class="bn">Upsample</div><div class="bd">bilinear → overlay</div><div class="bs">${c.input.width}²</div></div></div>
+      <div class="kv"><span class="k">Source</span><span><span class="chip" style="background:#E0F2FE;color:var(--blue)">${esc(c.explain.source||"—")}</span></span></div>
+      <div class="kv"><span class="k">Focus region</span><span><b>${esc(c.explain.focus_region||"—")}</b></span></div>
+      <div class="kv"><span class="k">CAM ∩ detector</span><span>IoU <b style="color:${ic}">${iou==null?"—":iou}</b> <span style="color:var(--muted2);font-size:.76rem">(informational — never flags a case)</span></span></div>
+      <div class="meter" style="margin-top:6px"><div class="gate" style="left:50%"></div>
+        <div class="fill" data-w="${((iou||0)*100).toFixed(0)}" style="background:linear-gradient(90deg,#7DD3FC,var(--blue))"></div></div>
+      <p style="color:var(--muted);font-size:.8rem;margin-top:12px">Grad-CAM answers <i>“where was the
+      model looking when it said ${esc(c.perception.classification)}?”</i>. The IoU against the detector
+      box is an independent agreement signal read by the Verifier (Node 7).</p></div></div>`;
+}
+
+function rContext(c){
+  const risks = (c.context.risks||[]).map((r,i)=>`<span class="risk" style="animation:cardin .4s ${i*120}ms ease both">⚠ ${esc(r.split(":")[0])}</span>`).join("")
+    || `<span style="color:var(--muted2)">No notable demographic risk modifiers fired.</span>`;
+  return `<div class="grid2"><div>
+      <div class="iobox">
+        <div class="box"><div class="t">age rule</div><div class="v">≥ 65 → elevated CAP risk · &lt; 5 → pediatric caution</div></div>
+        <div class="box"><div class="t">view rule</div><div class="v">AP portable → reduced diagnostic quality</div></div>
+        <div class="box"><div class="t">validation</div><div class="v">age 0–120 · sex ∈ {M,F} · view ∈ {PA,AP}</div></div>
+        <div class="box"><div class="t">metadata valid</div><div class="v">${c.context.valid?"✓ yes":"✗ no"}</div></div>
+      </div>
+      <div style="margin-top:12px">${risks}</div></div>
+    <div><div class="kv"><span class="k">Context note</span><span style="font-size:.84rem">${esc(c.context.note)}</span></div>
+      <p style="color:var(--muted);font-size:.8rem">Node 4 is a <b>rule table, not an LLM</b> — clinical
+      context stays auditable and can never be hallucinated. Its note is injected verbatim into the
+      Diagnosis Agent's prompt and re-checked by the Verifier.</p></div></div>`;
+}
+
+function rReasoning(c){
+  const g = `<div class="lgraph"><svg viewBox="0 0 760 190">
+    <defs><marker id="garrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#94A3B8"/></marker></defs>
+    <path class="gedge" id="ge1" d="M148 80 H222"/>
+    <path class="gedge" id="ge2" d="M370 80 H444"/>
+    <path class="gedge" id="ge3" d="M592 80 H666"/>
+    <path class="gedge loop" id="geloop" d="M518 108 C518 165, 90 165, 76 108"/>
+    <text x="300" y="178" font-size="10" fill="#B45309">FLAGGED → revision loop (max 2) — carries verifier feedback back into the prompt</text>
+    <g class="gnode" id="gn-diag"><rect x="8" y="52" width="140" height="56" rx="13"/>
+      <text x="78" y="76" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0F172A">Diagnosis Agent</text>
+      <text x="78" y="93" text-anchor="middle" font-size="9" fill="#64748B" class="mono">[[ROLE:diagnosis]] · JSON draft</text></g>
+    <g class="gnode" id="gn-ev"><rect x="230" y="52" width="140" height="56" rx="13"/>
+      <text x="300" y="76" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0F172A">Evidence Agent</text>
+      <text x="300" y="93" text-anchor="middle" font-size="9" fill="#64748B" class="mono">queries → rag.retrieve(k=2)</text></g>
+    <g class="gnode" id="gn-ver"><rect x="452" y="52" width="140" height="56" rx="13"/>
+      <text x="522" y="76" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0F172A">Verifier · Node 7</text>
+      <text x="522" y="93" text-anchor="middle" font-size="9" fill="#64748B" class="mono">5 checks + calibration</text></g>
+    <g class="gnode" id="gn-rep"><rect x="674" y="52" width="80" height="56" rx="13"/>
+      <text x="714" y="76" text-anchor="middle" font-size="12" font-weight="800" fill="#0F172A">Report</text>
+      <text x="714" y="93" text-anchor="middle" font-size="9" fill="#64748B">→ END</text></g>
+    <g class="gnode"><rect x="230" y="4" width="140" height="34" rx="10" stroke-dasharray="4 4"/>
+      <text x="300" y="25" text-anchor="middle" font-size="10" fill="#0369A1">Node 6 · FAISS index (ATS/IDSA 2019)</text></g>
+    <path class="gedge" d="M300 52 V38" stroke-dasharray="3 4"/>
+  </svg></div>`;
+
+  const draft = `<div id="draftbox">
+    <div class="kv"><span class="k">Findings</span><span>${esc(c.reasoning.findings)}</span></div>
+    <div class="kv"><span class="k">Impression</span><span><b>${esc(c.reasoning.impression)}</b></span></div>
+    <div class="kv"><span class="k">Differential</span><span>${esc(c.reasoning.differential)||"—"}</span></div></div>`;
+  const queries = (c.reasoning.queries||[]).map(q=>`<span class="qchip">“${esc(q)}”</span>`).join("");
+  const evid = (c.rag||[]).map((e,i)=>
+    `<div class="ev" style="animation-delay:${i*140}ms"><div class="src">[${i+1}] ${esc(e.source)}</div>
+     <div class="sec">${esc(e.section||"")}${e.score!=null?` · similarity ${e.score.toFixed(2)}`:""}</div>
+     <div class="tx">${esc((e.text||"").slice(0,300))}…</div>
+     <div class="sctrack"><div class="scfill" data-w="${Math.min(100,(e.score||0)*100).toFixed(0)}"></div></div></div>`).join("")
+    || `<div style="color:var(--muted2)">No evidence retrieved.</div>`;
+  const checks = (c.verify.checks||[]).map((k,i)=>{
+    const info = k.informational, cls = info?"i":(k.passed?"p":"f"), icx = info?"ℹ️":(k.passed?"✅":"❌");
+    return `<div class="chk ${cls}" data-i="${i}"><div>${icx}</div><div><div class="nm">${esc(k.check)}</div>
+      <div class="nt">${esc(k.note)}</div></div></div>`;}).join("");
+  const sc = STAT_HEX[c.verify.status]||"#64748B";
+  const cal = c.verify.calibrated_confidence||0;
+  return `${g}
+  <div class="grid2" style="margin-top:18px">
+    <div>
+      <h5 style="margin:0 0 6px;font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">① Diagnosis Agent — structured draft (real LLM output)</h5>
+      ${draft}
+      <h5 style="margin:16px 0 6px;font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">② Evidence Agent — retrieval queries</h5>
+      <div id="querybox">${queries}</div>
+      <h5 style="margin:16px 0 6px;font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">Retrieved passages (Node 6 · ${esc(SYSTEM.rag||"RAG")})</h5>
+      <div id="evbox">${evid}</div>
+    </div>
+    <div>
+      <h5 style="margin:0 0 6px;font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">③ Clinical Verification Agent — the gate</h5>
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">
+        <span class="statuschip" id="verchip" style="background:${sc}18;color:${sc};border:1px solid ${sc}44">
+          ${c.verify.status==="PASSED"?"✓":"⚠"} ${esc(c.verify.status)}</span>
+        <div style="flex:1"><div style="color:var(--muted);font-size:.72rem;margin-bottom:4px">
+          Calibrated confidence <b style="color:var(--ink)">${pct(cal)}</b> vs 0.70 gate</div>
+          <div class="meter"><div class="gate" style="left:70%"></div>
+          <div class="fill" data-w="${(cal*100).toFixed(0)}" style="background:linear-gradient(90deg,${sc}77,${sc})"></div></div></div></div>
+      <div id="chkbox">${checks}</div>
+      <div class="loopbanner" id="loopbanner">↺ <b>FLAGGED</b> — feedback sent back to the Diagnosis Agent:
+        <i>“${esc(c.verify.feedback||"revise with more caution")}”</i> · ${c.revisions} revision loop(s) ran on this case</div>
+    </div></div>`;
+}
+
+function rReport(c){
+  return `<div class="grid2">
+    <div><div class="report" id="reportbox">${md(c.report)}</div></div>
+    <div><div class="gate9"><div class="big">🧑‍⚕️</div><div>
+        <div style="font-weight:800">Node 9 · Clinician checkpoint (human-in-the-loop)</div>
+        <div style="color:var(--muted);font-size:.82rem;margin-top:4px">The report is held for
+        <b>Approve / Revise</b>. A revision re-enters the LangGraph at the Diagnosis Agent with the
+        clinician's feedback — the same loop the Verifier triggers automatically. Only an approved
+        report becomes the signed <b>Node 10</b> artifact (PDF with image panels, evidence citations
+        and the audit trail).</div></div></div>
+      <div style="margin-top:14px" class="iobox">
+        <div class="box"><div class="t">Verifier verdict</div><div class="v">${esc(c.verify.status)}</div></div>
+        <div class="box"><div class="t">Revisions</div><div class="v">${c.revisions} loop(s)</div></div>
+        <div class="box"><div class="t">Evidence cited</div><div class="v">${(c.rag||[]).length} passages</div></div>
+        <div class="box"><div class="t">Execution trace</div><div class="v mono" style="font-size:.66rem">${esc((c.trace||[]).join(" → "))}</div></div>
+      </div></div></div>`;
+}
+
+const RENDER = {input:rInput, preprocess:rPre, classify:rClassify, detect:rDetect,
+                gradcam:rGradcam, context:rContext, reasoning:rReasoning, report:rReport};
+
+function stageSummaries(c){
+  const p=c.perception;
+  return {
+    input:`${c.input.width}×${c.input.height} · ${c.metadata.age}y ${c.metadata.sex} ${c.metadata.view_position}`,
+    preprocess:`224² classifier tensor · ${SYSTEM.det_imgsz||640}² detector tensor`,
+    classify:`<b style="color:${CLS_HEX[p.classification]}">${esc(p.classification)}</b> · ${pct(p.confidence)}`,
+    detect:`${p.candidates.filter(b=>b.score>=detTh).length} kept of ${p.candidates.length} candidates`,
+    gradcam:`${esc(c.explain.focus_region||"—")} · IoU ${c.explain.iou==null?"—":c.explain.iou}`,
+    context:`${(c.context.risks||[]).length} risk flag(s)`,
+    reasoning:`<b style="color:${STAT_HEX[c.verify.status]}">${esc(c.verify.status)}</b> · conf ${pct(c.verify.calibrated_confidence)} · ${c.revisions} revision(s)`,
+    report:`${(c.report||"").split(/\s+/).length} words · awaiting clinician`,
+  };
+}
+
+/* ================= render ================= */
+function render(){
+  const c = CASES[active];
+  document.getElementById("syspills").innerHTML =
+    `<span class="pill">Perception <b>DenseNet-121 + YOLO11s</b></span>
+     <span class="pill">Reasoning <b>LangGraph · ${esc(SYSTEM.llm||"LLM")}</b></span>
+     <span class="pill">Evidence <b>${esc(SYSTEM.rag||"RAG")}</b></span>
+     <span class="pill">Device <b>${esc((SYSTEM.device||"cpu").toUpperCase())}</b></span>`;
+  document.getElementById("cases").innerHTML = CASES.map((cc,i)=>
+    `<div class="case-btn ${i===active?"active":""}" data-i="${i}">
+      <img src="${cc.images.original}"><span class="cdot" style="background:${CLS_HEX[cc.perception.classification]}"></span>
+      ${esc(cc.id)}</div>`).join("");
+  document.querySelectorAll(".case-btn").forEach(b=>b.onclick=()=>{stopSim();active=+b.dataset.i;render();});
+
+  document.getElementById("stages").innerHTML = STAGES.map(s=>stageShell(s)).join("");
+  const sums = stageSummaries(c);
+  STAGES.forEach(s=>{
+    document.getElementById("body-"+s.id).innerHTML = RENDER[s.id](c);
+    document.getElementById("sum-"+s.id).innerHTML = sums[s.id];
+  });
+  document.getElementById("t-classify").style.display="inline-block";
+  document.getElementById("t-classify").textContent=`${c.timing.vision_s}s on ${(SYSTEM.device||"cpu").toUpperCase()}`;
+  document.getElementById("t-reasoning").style.display="inline-block";
+  document.getElementById("t-reasoning").textContent=`${c.timing.agents_s}s agentic`;
+  if(c.revisions>0) document.getElementById("loopbanner").classList.add("show");
+  requestAnimationFrame(()=>{
+    if(suppressAuto) return;   // the simulation drives these animations itself
+    document.querySelectorAll(".fill,.scfill").forEach(f=>f.style.width=(f.dataset.w||0)+"%");
+    document.querySelectorAll(".chk").forEach((k,i)=>setTimeout(()=>{
+      if(!suppressAuto) k.classList.add("show");},120*i));
+  });
+  renderRail();
+  spyAll();
+}
+
+/* live knobs — client-side re-runs of the two decisions */
+function refreshDetect(){
+  const c=CASES[active];
+  document.getElementById("detv").textContent=detTh.toFixed(2);
+  document.getElementById("body-detect").innerHTML=rDetect(c);
+  document.getElementById("sum-detect").innerHTML=stageSummaries(c).detect;
+}
+function refreshCam(){
+  const c=CASES[active];
+  document.getElementById("camv").textContent=camTh.toFixed(2);
+  document.getElementById("body-gradcam").innerHTML=rGradcam(c);
+  document.getElementById("sum-gradcam").innerHTML=stageSummaries(c).gradcam;
+  requestAnimationFrame(()=>document.querySelectorAll("#body-gradcam .fill").forEach(f=>f.style.width=(f.dataset.w||0)+"%"));
+}
+document.getElementById("detconf").value = detTh;
+document.getElementById("detconf").oninput = e=>{detTh=+e.target.value;refreshDetect();};
+document.getElementById("camth").oninput = e=>{camTh=+e.target.value;refreshCam();};
+document.getElementById("detv").textContent=detTh.toFixed(2);
+document.getElementById("camv").textContent=camTh.toFixed(2);
+
+/* ================= scroll spy ================= */
+let spy;
+function spyAll(){
+  if(spy) spy.disconnect();
+  spy = new IntersectionObserver(es=>{ if(simming) return;
+    es.forEach(e=>{ if(e.isIntersecting){
+      const sid=e.target.id.replace("st-","");
+      document.querySelectorAll(".rnode").forEach(n=>
+        n.classList.toggle("on",(RAIL_TARGET[n.id.replace("rn-","")]||n.id.replace("rn-",""))===sid));
+    }});},{rootMargin:"-40% 0px -55% 0px"});
+  document.querySelectorAll(".stage").forEach(s=>spy.observe(s));
+}
+
+/* ================= simulation engine ================= */
+function railState(id, st){ // st: on|seen|off
+  const n=document.getElementById("rn-"+id); if(!n) return;
+  n.classList.toggle("on", st==="on"); n.classList.toggle("seen", st==="seen");
+}
+function stageState(id, st){ // pending|on|done
+  const s=document.getElementById("st-"+id); if(!s) return;
+  s.classList.toggle("pending", st==="pending"); s.classList.toggle("on", st==="on");
+}
+function goto_(id){ const el=document.getElementById("st-"+id);
+  if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); }
+
+function typewriter(el, html, dur){
+  // reveal plain-text progressively, then swap in the full HTML
+  const tmp=document.createElement("div"); tmp.innerHTML=html;
+  const txt=tmp.textContent||""; const steps=40;
+  for(let k=1;k<=steps;k++){
+    simTimer.push(setTimeout(()=>{
+      el.innerHTML = esc(txt.slice(0, Math.floor(txt.length*k/steps)))+'<span class="caret"></span>';
+    }, dur*k/steps));
+  }
+  simTimer.push(setTimeout(()=>{ el.innerHTML=html; }, dur+60));
+}
+
+function runSim(){
+  if(simming){ stopSim(); return; }
+  simming = true; suppressAuto = true;
+  const btn=document.getElementById("runbtn");
+  btn.textContent="⏹ Stop"; btn.classList.add("stop");
+  const speed=+document.getElementById("speed").value;
+  const c=CASES[active];
+  render(); // fresh canvas (auto-animations suppressed — the sim drives them)
+  document.querySelectorAll(".stage").forEach(s=>s.classList.add("pending"));
+  document.querySelectorAll(".rnode").forEach(n=>n.classList.remove("on","seen"));
+  // hide sim-animated bits until their step
+  document.querySelectorAll("#body-classify .fill,#body-gradcam .fill,#st-reasoning .fill,.scfill")
+    .forEach(f=>f.style.width="0%");
+  document.querySelectorAll(".chk").forEach(k=>k.classList.remove("show"));
+  const lb=document.getElementById("loopbanner"); if(lb) lb.classList.remove("show");
+  const repbox=document.getElementById("reportbox"); const repHTML=repbox.innerHTML;
+  repbox.innerHTML="<span class='caret'></span>";
+
+  let t=0; const at=(dt,fn)=>{ t+=dt*speed; simTimer.push(setTimeout(fn,t)); };
+  const railSeq={input:"input",preprocess:"preprocess",classify:"classify",detect:"detect",
+    gradcam:"gradcam",context:"context"};
+  const enter=(rid,sid)=>{ RAIL.forEach(r=>railState(r.id, r.id===rid?"on":
+      (document.getElementById("rn-"+r.id).classList.contains("seen")?"seen":"off")));
+    STAGES.forEach(s=>stageState(s.id, s.id===sid?"on":(document.getElementById("st-"+s.id).classList.contains("pending")?"pending":"done")));
+    goto_(sid); };
+  const leave=(rid)=>railState(rid,"seen");
+
+  // 0 input
+  at(100,()=>enter("input","input"));
+  at(900,()=>{leave("input");enter("preprocess","preprocess");});
+  // 1 preprocess: light strip blocks
+  at(200,()=>document.querySelectorAll("#body-preprocess .nblk").forEach((b,i)=>
+      simTimer.push(setTimeout(()=>b.classList.add("lit"),i*110*speed))));
+  at(1100,()=>{leave("preprocess");enter("classify","classify");});
+  // 2a classifier: blocks then logits then softmax
+  at(150,()=>document.querySelectorAll("#body-classify .dnb").forEach((b,i)=>
+      simTimer.push(setTimeout(()=>b.classList.add("lit"),i*95*speed))));
+  at(1150,()=>document.querySelectorAll("#body-classify .dnh").forEach((b,i)=>
+      simTimer.push(setTimeout(()=>b.classList.add("lit"),i*120*speed))));
+  at(650,()=>document.querySelectorAll("#body-classify .lgf").forEach(f=>f.style.width=f.dataset.w+"%"));
+  at(700,()=>document.querySelectorAll("#body-classify .smf").forEach(f=>f.style.width=f.dataset.w+"%"));
+  at(1000,()=>{leave("classify");enter("detect","detect");});
+  // 2b detector
+  at(150,()=>document.querySelectorAll("#body-detect .nblk").forEach((b,i)=>
+      simTimer.push(setTimeout(()=>b.classList.add("lit"),i*110*speed))));
+  at(1300,()=>{leave("detect");enter("gradcam","gradcam");});
+  // 3 gradcam
+  at(200,()=>document.querySelectorAll("#body-gradcam .nblk").forEach((b,i)=>
+      simTimer.push(setTimeout(()=>b.classList.add("lit"),i*120*speed))));
+  at(700,()=>document.querySelectorAll("#body-gradcam .fill").forEach(f=>f.style.width=f.dataset.w+"%"));
+  at(900,()=>{leave("gradcam");enter("context","context");});
+  at(900,()=>{leave("context");enter("diagnosis","reasoning");});
+  // 5-7 reasoning with revision loop
+  const gOn=(id,on)=>{const e=document.getElementById(id); if(e) e.classList.toggle("on",on);};
+  const passes = 1 + (c.revisions||0);
+  for(let p=0;p<passes;p++){
+    const quick = p>0 ? 0.55 : 1;
+    at(150,()=>{gOn("gn-diag",true);gOn("gn-rep",false);gOn("geloop",false);});
+    at(800*quick,()=>{gOn("gn-diag",false);gOn("ge1",true);gOn("gn-ev",true);railState("diagnosis","seen");railState("rag","on");});
+    at(500*quick,()=>document.querySelectorAll("#evbox .scfill").forEach(f=>f.style.width=f.dataset.w+"%"));
+    at(500*quick,()=>{gOn("ge1",false);gOn("gn-ev",false);gOn("ge2",true);gOn("gn-ver",true);railState("rag","seen");railState("verify","on");});
+    at(300,()=>document.querySelectorAll("#chkbox .chk").forEach((k,i)=>
+        simTimer.push(setTimeout(()=>k.classList.add("show"),i*180*speed*quick))));
+    at(1000*quick,()=>document.querySelectorAll("#st-reasoning .meter .fill").forEach(f=>f.style.width=f.dataset.w+"%"));
+    if(p<passes-1){
+      at(700,()=>{const b=document.getElementById("loopbanner"); if(b) b.classList.add("show");
+        gOn("gn-ver",false);gOn("ge2",false);gOn("geloop",true);railState("verify","seen");railState("diagnosis","on");});
+      at(600,()=>{document.querySelectorAll("#chkbox .chk").forEach(k=>k.classList.remove("show"));});
+    }
+  }
+  at(700,()=>{gOn("gn-ver",false);gOn("ge2",false);gOn("ge3",true);gOn("gn-rep",true);
+    railState("verify","seen");railState("report","on");
+    if(c.revisions>0){const b=document.getElementById("loopbanner"); if(b) b.classList.add("show");}});
+  at(500,()=>{enter("report","report");railState("report","on");});
+  at(200,()=>typewriter(repbox, repHTML, 2600*speed));
+  at(2900,()=>{railState("report","seen");railState("hitl","on");});
+  at(900,()=>{railState("hitl","seen");
+    document.querySelectorAll(".stage").forEach(s=>{s.classList.remove("pending","on");});
+    document.querySelectorAll(".rnode").forEach(n=>n.classList.remove("on"));
+    finishSim();});
+}
+function finishSim(){
+  simming=false; suppressAuto=false;
+  const btn=document.getElementById("runbtn");
+  btn.textContent="▶ Run simulation"; btn.classList.remove("stop");
+}
+function stopSim(){
+  simTimer.forEach(clearTimeout); simTimer=[];
+  if(simming){ finishSim(); render(); }
+}
+document.getElementById("runbtn").onclick=runSim;
+
+render();
+</script>
+</body>
+</html>

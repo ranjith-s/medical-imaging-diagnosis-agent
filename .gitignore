@@ -1,1 +1,9 @@
 __pycache__
+*.pyc
+
+# Runtime artifacts (regenerated every run)
+outputs/
+
+# Local env
+.venv/
+.env

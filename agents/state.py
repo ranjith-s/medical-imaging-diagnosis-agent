@@ -27,6 +27,7 @@ class ExplainOutput(TypedDict, total=False):
     gradcam_box: Optional[dict]           # {x, y, width, height} from thresholded CAM
     focus_region: str                     # human-readable, e.g. "right lower zone"
     gradcam_detector_iou: Optional[float] # agreement with Node 2 box (None if no box)
+    gradcam_source: str                   # "real" | "mock" | "none" — artifact provenance
 
 
 class PatientContext(TypedDict, total=False):

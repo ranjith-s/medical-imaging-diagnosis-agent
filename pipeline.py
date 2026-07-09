@@ -46,20 +46,112 @@ def to_ui_result(state: CaseState) -> dict:
         "patient_id": vision.get("patient_id", "unknown"),
         "classification": vision.get("classification", ""),
         "confidence": ver.get("calibrated_confidence", vision.get("confidence", 0.0)),
+        "raw_confidence": vision.get("confidence", 0.0),
         "bounding_boxes": vision.get("bounding_boxes", []),
         "metadata": state.get("metadata", {}),
         "report": state.get("final_report", ""),
-        "evidence": [{"source": f"{e['source']} — {e.get('section', '')}".strip(" —"),
-                      "text": e["text"]} for e in state.get("evidence", [])],
+        "evidence": [{"source": e.get("source", ""), "section": e.get("section", ""),
+                      "text": e["text"], "score": e.get("score")}
+                     for e in state.get("evidence", [])],
         "verifier": ver.get("checks", []),
         "verifier_status": ver.get("status", ""),
         "trace": state.get("trace", []),
+        # richer fields so the UI can showcase the whole agentic layer:
+        "draft_diagnosis": state.get("draft_diagnosis", {}),
+        "patient_context": state.get("patient_context", {}),
+        "explain": state.get("explain", {}),
+        "revision_count": state.get("revision_count", 0),
     }
 
 
 def run_ui_case(vision: dict, metadata: dict, human_feedback: str | None = None) -> dict:
     """Convenience: run the agentic layer and return a UI-ready result dict."""
     return to_ui_result(run_case(vision, metadata, human_feedback))
+
+
+# --------------------------------------------------------------------------- #
+# Streaming variant — same Nodes 3-7, but yields live per-node progress so the
+# UI can show a step-by-step checklist instead of a static list. The reasoning
+# graph (Node 5) is streamed per-agent, so Diagnosis -> Evidence -> Verify ->
+# Report (and the revision loop) light up individually as they run.
+# --------------------------------------------------------------------------- #
+def _node5_events(entry: str, snap: dict):
+    """Translate one freshly-appended Node-5 trace entry into UI step events:
+    mark the finished agent done and the next one running (mirrors `_route`)."""
+    if entry.startswith("node5:diagnosis"):
+        yield ("step", "node5:diagnosis", "done", "")
+        yield ("step", "node5:evidence", "running", "")
+    elif entry.startswith("node5:evidence"):
+        yield ("step", "node5:evidence", "done", f"{len(snap.get('evidence', []))} passages")
+        yield ("step", "node5:verify", "running", "")
+    elif entry.startswith("node7"):       # verifier logs itself as node7:verify:*
+
+        ver = snap.get("verification", {})
+        status = ver.get("status", "")
+        rev = snap.get("revision_count", 0)
+        looping = status == "FLAGGED" and rev < reasoning.MAX_REVISIONS
+        note = status + (f" · revising {rev + 1}/{reasoning.MAX_REVISIONS}" if looping else "")
+        yield ("step", "node5:verify", "done", note)
+        if looping:                       # verifier rejected the draft -> revise
+            yield ("step", "node5:diagnosis", "running", f"revision {rev + 1}")
+        else:                             # PASSED, or revisions exhausted
+            yield ("step", "node5:report", "running", "")
+    elif entry.startswith("node5:report"):
+        yield ("step", "node5:report", "done", "")
+
+
+def _sequential_snapshots(state: CaseState):
+    """Fallback for when LangGraph is absent: run the same sequence as
+    reasoning._SequentialGraph, yielding the state after every node so the
+    caller sees the trace grow one entry at a time (like a values-stream)."""
+    from agents import reasoning as r, verifier
+    r.diagnosis_agent(state); yield state
+    while True:
+        r.evidence_agent(state); yield state
+        verifier.run(state); yield state
+        if r._route(state) == "report":
+            break
+        r.diagnosis_agent(state); yield state
+    r.report_agent(state); yield state
+
+
+def run_case_events(vision: dict, metadata: dict, human_feedback: str | None = None):
+    """Generator: run Nodes 3-7 and yield live progress, then the final state.
+
+    Yields tuples:
+        ("step", key, status, note)   status ∈ {"running", "done"}
+        ("result", final_state, "", "")   once, at the end
+    where key ∈ {node3, node4, node5:diagnosis, node5:evidence, node5:verify,
+    node5:report}. The returned state matches what run_case() would produce."""
+    state = new_state(vision=vision, metadata=metadata, human_feedback=human_feedback)
+
+    yield ("step", "node3", "running", "")
+    explainability.run(state)            # Node 3
+    yield ("step", "node3", "done", state.get("explain", {}).get("gradcam_source", ""))
+
+    yield ("step", "node4", "running", "")
+    metadata_agent.run(state)            # Node 4
+    nrisk = len(state.get("patient_context", {}).get("risk_factors", []))
+    yield ("step", "node4", "done", f"{nrisk} risk modifier(s)" if nrisk else "no risk flags")
+
+    graph = reasoning.build_graph()      # Node 5 (+ Node 6 RAG, Node 7 verify)
+    yield ("step", "node5:diagnosis", "running", "")
+
+    if hasattr(graph, "stream"):
+        snapshots = graph.stream(state, stream_mode="values")
+    else:
+        snapshots = _sequential_snapshots(state)
+
+    seen = len(state.get("trace", []))   # node3 + node4 already logged
+    last = state
+    for snap in snapshots:
+        last = snap
+        trace = snap.get("trace", [])
+        while seen < len(trace):
+            yield from _node5_events(trace[seen], snap)
+            seen += 1
+
+    yield ("result", last, "", "")
 
 
 def vision_from_mock(case_name: str) -> tuple[dict, dict]:
